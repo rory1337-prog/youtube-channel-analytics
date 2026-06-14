@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>YouTube Analytics Dashboard</title>
+  <link rel="icon" href="data:," />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Inter, Arial, sans-serif;
+      background: #0f172a;
+      color: #e5e7eb;
+    }
+
+    .app {
+      max-width: 1200px;
+      margin: auto;
+      padding: 32px;
+    }
+
+    .header, .search {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      background: #1e293b;
+      color: #93c5fd;
+      padding: 8px 14px;
+      border-radius: 999px;
+    }
+
+    input {
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      background: #020617;
+      color: white;
+    }
+
+    button {
+      padding: 12px 18px;
+      border: none;
+      border-radius: 12px;
+      background: #2563eb;
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .card, .panel {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 18px;
+      padding: 20px;
+    }
+
+    .label {
+      color: #94a3b8;
+      font-size: 14px;
+    }
+
+    .value {
+      font-size: 32px;
+      font-weight: 800;
+      margin-top: 8px;
+    }
+
+    .panel {
+      margin-bottom: 24px;
+    }
+
+    .channels {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .channel-pill {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e5e7eb;
+      padding: 8px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 14px;
+      border-bottom: 1px solid #1f2937;
+      vertical-align: top;
+    }
+
+    th {
+      color: #94a3b8;
+      font-size: 13px;
+    }
+
+    .error {
+      color: #fca5a5;
+      margin-top: 16px;
+    }
+
+    .success {
+      color: #86efac;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <div class="header">
+      <div>
+        <h1>YouTube Analytics Dashboard</h1>
+        <p class="label">YouTube Data API + Google OAuth + YouTube Analytics API</p>
+      </div>
+      <div class="badge" id="status">Ready</div>
+    </div>
+
+    <div class="panel">
+      <h3>Connect Channel</h3>
+      <div class="search">
+        <input id="handleInput" value="MrBeast" placeholder="Enter YouTube handle, e.g. MrBeast" />
+        <button onclick="connectChannel()">Connect Channel</button>
+        <button onclick="loginWithGoogle()">Sign in with Google</button>
+      </div>
+
+      <p class="label">Connected channels</p>
+      <div class="channels" id="connectedChannels"></div>
+    </div>
+
+    <h2 id="channelTitle">Channel</h2>
+
+    <div class="grid">
+      <div class="card">
+        <div class="label">Subscribers</div>
+        <div class="value" id="subscribers">-</div>
+      </div>
+
+      <div class="card">
+        <div class="label">Total Views</div>
+        <div class="value" id="views">-</div>
+      </div>
+
+      <div class="card">
+        <div class="label">Videos</div>
+        <div class="value" id="videos">-</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Views Overview</h3>
+      <canvas id="viewsChart"></canvas>
+    </div>
+
+    <div class="panel">
+      <h3>Latest Videos</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Published</th>
+          </tr>
+        </thead>
+        <tbody id="videosTable">
+          <tr><td colspan="2">No videos loaded yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h3>Latest Comments</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Author</th>
+            <th>Comment</th>
+            <th>Published</th>
+          </tr>
+        </thead>
+        <tbody id="commentsTable">
+          <tr><td colspan="3">No comments loaded yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h3>Deep Analytics</h3>
+      <p class="label">
+        Private analytics for the authorized YouTube channel. Requires Google login.
+      </p>
+
+      <div class="grid">
+        <div class="card">
+          <div class="label">Watch Time</div>
+          <div class="value" id="watchTime">Locked</div>
+        </div>
+
+        <div class="card">
+          <div class="label">Average View Duration</div>
+          <div class="value" id="avgDuration">Locked</div>
+        </div>
+
+        <div class="card">
+          <div class="label">Subscribers Gained</div>
+          <div class="value" id="subsGained">Locked</div>
+        </div>
+      </div>
+
+      <button onclick="loadDeepAnalytics()">Load Deep Analytics</button>
+      <p class="success" id="authChannel"></p>
+    </div>
+
+    <div class="error" id="error"></div>
+  </div>
+
+  <script>
+    let chart;
+    let connectedChannels = [];
+
+    const formatNumber = (value) => {
+      const number = Number(value || 0);
+      return new Intl.NumberFormat("en", { notation: "compact" }).format(number);
+    };
+
+    function loginWithGoogle() {
+      window.location.href = "/auth/google";
+    }
+
+    async function connectChannel() {
+      const handle = document.getElementById("handleInput").value.trim();
+      if (!handle) return;
+
+      if (!connectedChannels.includes(handle)) {
+        connectedChannels.push(handle);
+      }
+
+      renderConnectedChannels();
+      await loadChannel(handle);
+    }
+
+    function renderConnectedChannels() {
+      const container = document.getElementById("connectedChannels");
+
+      container.innerHTML = connectedChannels.length
+        ? connectedChannels.map(handle => `
+            <button class="channel-pill" onclick="loadChannel('${handle}')">
+              @${handle.replace("@", "")}
+            </button>
+          `).join("")
+        : `<span class="label">No channels connected yet</span>`;
+    }
+
+    async function loadChannel(handle = "MrBeast") {
+      try {
+        document.getElementById("status").textContent = "Loading...";
+        document.getElementById("error").textContent = "";
+
+        const response = await fetch(`/api/channel?handle=${encodeURIComponent(handle)}`);
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || "Failed to load channel");
+        }
+
+        const data = await response.json();
+
+        document.getElementById("status").textContent = "Connected";
+        document.getElementById("channelTitle").textContent = data.channel.title;
+        document.getElementById("subscribers").textContent = formatNumber(data.channel.subscribers);
+        document.getElementById("views").textContent = formatNumber(data.channel.views);
+        document.getElementById("videos").textContent = formatNumber(data.channel.videos);
+
+        renderVideos(data.latestVideos || []);
+        renderComments(data.comments || []);
+
+        renderChart([12000, 22000, 18000, 34000, 41000]);
+      } catch (error) {
+        document.getElementById("status").textContent = "Error";
+        document.getElementById("error").textContent = error.message;
+        console.error(error);
+      }
+    }
+
+    function renderVideos(videos) {
+      document.getElementById("videosTable").innerHTML = videos.length
+        ? videos.map(video => `
+            <tr>
+              <td>${video.snippet?.title || "Untitled"}</td>
+              <td>${video.snippet?.publishedAt ? new Date(video.snippet.publishedAt).toLocaleDateString() : "-"}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="2">No videos returned</td></tr>`;
+    }
+
+    function renderComments(comments) {
+      document.getElementById("commentsTable").innerHTML = comments.length
+        ? comments.map(comment => `
+            <tr>
+              <td>${comment.author || "Unknown"}</td>
+              <td>${comment.text || ""}</td>
+              <td>${comment.publishedAt ? new Date(comment.publishedAt).toLocaleDateString() : "-"}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="3">No comments returned or comments are disabled</td></tr>`;
+    }
+
+    async function loadDeepAnalytics() {
+      try {
+        document.getElementById("error").textContent = "";
+
+        const meResponse = await fetch("/api/me/channel");
+
+        if (meResponse.status === 401) {
+          throw new Error("Please sign in with Google to unlock Deep Analytics");
+        }
+
+        const me = await meResponse.json();
+
+        document.getElementById("authChannel").textContent =
+          `Authorized channel: ${me.title}`;
+
+        const response = await fetch("/api/analytics");
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.details || errorData.error || "Failed to load deep analytics");
+        }
+
+        const data = await response.json();
+
+        document.getElementById("watchTime").textContent =
+          formatNumber(data.totals.watchTime) + " min";
+
+        document.getElementById("avgDuration").textContent =
+          data.totals.averageViewDuration + "s";
+
+        document.getElementById("subsGained").textContent =
+          formatNumber(data.totals.subscribersGained);
+
+        const chartValues = data.chart?.map(item => item.views) || [];
+
+        if (chartValues.length) {
+          renderChart(chartValues);
+        }
+
+        document.getElementById("status").textContent = "Deep Analytics Loaded";
+      } catch (error) {
+        document.getElementById("error").textContent = error.message;
+        console.error(error);
+      }
+    }
+
+    function renderChart(values) {
+      const canvas = document.getElementById("viewsChart");
+      if (!canvas) return;
+
+      const ctx = canvas.getContext("2d");
+
+      if (chart) {
+        chart.destroy();
+        chart = null;
+      }
+
+      chart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: values.map((_, index) => `Day ${index + 1}`),
+          datasets: [{
+            label: "Views",
+            data: values,
+            borderWidth: 2,
+            tension: 0.35
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true
+        }
+      });
+    }
+
+    connectedChannels = ["MrBeast"];
+    renderConnectedChannels();
+    loadChannel("MrBeast");
+  </script>
+</body>
+</html>
